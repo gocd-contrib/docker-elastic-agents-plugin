@@ -79,7 +79,7 @@ dependencies {
     implementation 'org.freemarker:freemarker:2.3.35'
 
     // Control/upgrade Spotify docker-client transitive dependencies
-    implementation platform('com.fasterxml.jackson:jackson-bom:2.22.4')
+    implementation platform('com.fasterxml.jackson:jackson-bom:2.23.1')
     implementation platform('org.glassfish.jersey:jersey-bom:2.25')
     constraints {
         implementation('commons-io:commons-io:2.22.0') {
