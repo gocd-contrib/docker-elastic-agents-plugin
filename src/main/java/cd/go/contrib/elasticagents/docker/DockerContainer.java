@@ -162,19 +162,34 @@ public class DockerContainer {
         ContainerCreation container = docker.createContainer(containerConfig, containerName);
         String id = container.id();
 
-        ContainerInfo containerInfo = docker.inspectContainer(id);
+        try {
+            ContainerInfo containerInfo = docker.inspectContainer(id);
 
-        LOG.debug("Starting container " + containerName);
-        consoleLogAppender.accept(String.format("Starting container: %s", containerName));
-        docker.startContainer(containerName);
-        Collection<String> additionalNetworks = Networks.getAdditionalNetworks(networks);
-        for (String network : additionalNetworks) {
-            docker.connectToNetwork(container.id(), network);
-            consoleLogAppender.accept(String.format("Connected container %s to additional network: %s", containerName, network));
+            LOG.debug("Starting container " + containerName);
+            consoleLogAppender.accept(String.format("Starting container: %s", containerName));
+            docker.startContainer(containerName);
+            Collection<String> additionalNetworks = Networks.getAdditionalNetworks(networks);
+            for (String network : additionalNetworks) {
+                docker.connectToNetwork(container.id(), network);
+                consoleLogAppender.accept(String.format("Connected container %s to additional network: %s", containerName, network));
+            }
+            consoleLogAppender.accept(String.format("Started container: %s", containerName));
+            LOG.debug("container " + containerName + " started");
+            return new DockerContainer(id, containerName, request.jobIdentifier(), containerInfo.created(), request.properties(), request.environment());
+        } catch (Exception e) {
+            removeAfterFailedCreation(docker, containerName, e);
+            throw e;
         }
-        consoleLogAppender.accept(String.format("Started container: %s", containerName));
-        LOG.debug("container " + containerName + " started");
-        return new DockerContainer(id, containerName, request.jobIdentifier(), containerInfo.created(), request.properties(), request.environment());
+    }
+
+    private static void removeAfterFailedCreation(DockerClient docker, String containerName, Exception cause) {
+        LOG.warn("Removing container " + containerName + " as it could not be started: " + cause.getMessage());
+        try {
+            docker.removeContainer(containerName, DockerClient.RemoveContainerParam.forceKill(), DockerClient.RemoveContainerParam.removeVolumes());
+        } catch (Exception e) {
+            LOG.error("Could not remove container " + containerName, e);
+            cause.addSuppressed(e);
+        }
     }
 
     private static List<String> environmentFrom(CreateAgentRequest request, PluginSettings settings, String containerName) {
