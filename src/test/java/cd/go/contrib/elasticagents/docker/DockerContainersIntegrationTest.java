@@ -96,8 +96,10 @@ public class DockerContainersIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
-    public void shouldNotRefreshAllAgentInstancesAgainAfterTheStartUp() throws Exception {
+    public void shouldOnlyRefreshAgentInstancesAgainOnceTheRefreshIntervalHasPassed() throws Exception {
         DockerContainers dockerContainers = new DockerContainers();
+        Clock.TestClock clock = new Clock.TestClock();
+        dockerContainers.clock = clock;
         ClusterProfileProperties profileProperties = createClusterProfiles();
         dockerContainers.refreshAll(profileProperties);
 
@@ -105,8 +107,27 @@ public class DockerContainersIntegrationTest extends BaseIntegrationTest {
         containers.add(container.name());
 
         dockerContainers.refreshAll(profileProperties);
+        assertNull(dockerContainers.find(container.name()));
 
-        assertEquals(dockerContainers.find(container.name()), null);
+        clock.forward(Period.minutes(1));
+        dockerContainers.refreshAll(profileProperties);
+        assertEquals(container, dockerContainers.find(container.name()));
+    }
+
+    @Test
+    public void shouldFreeTheSlotOfAContainerRemovedOutsideThePlugin() throws Exception {
+        PluginRequest pluginRequest = mock(PluginRequest.class);
+        DockerContainer removed = dockerContainers.create(request, pluginRequest, consoleLogAppender);
+        docker.stopContainer(removed.name(), 1);
+        docker.removeContainer(removed.name());
+        assertNull(dockerContainers.create(request, pluginRequest, consoleLogAppender));
+
+        dockerContainers.terminateUnregisteredInstances(createClusterProfiles(), new Agents());
+
+        assertFalse(dockerContainers.hasInstance(removed.name()));
+        DockerContainer replacement = dockerContainers.create(request, pluginRequest, consoleLogAppender);
+        assertNotNull(replacement);
+        containers.add(replacement.name());
     }
 
     @Test

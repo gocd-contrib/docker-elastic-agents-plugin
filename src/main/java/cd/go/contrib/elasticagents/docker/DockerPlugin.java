@@ -27,9 +27,9 @@ import com.thoughtworks.go.plugin.api.logging.Logger;
 import com.thoughtworks.go.plugin.api.request.GoPluginApiRequest;
 import com.thoughtworks.go.plugin.api.response.GoPluginApiResponse;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static cd.go.contrib.elasticagents.docker.Constants.PLUGIN_IDENTIFIER;
 
@@ -44,7 +44,7 @@ public class DockerPlugin implements GoPlugin {
     @Override
     public void initializeGoApplicationAccessor(GoApplicationAccessor accessor) {
         pluginRequest = new PluginRequest(accessor);
-        clusterSpecificAgentInstances = new HashMap<>();
+        clusterSpecificAgentInstances = new ConcurrentHashMap<>();
     }
 
     @Override
@@ -119,10 +119,10 @@ public class DockerPlugin implements GoPlugin {
     }
 
     private void refreshInstancesForCluster(ClusterProfileProperties clusterProfileProperties) throws Exception {
-        DockerContainers dockerContainers = clusterSpecificAgentInstances.getOrDefault(clusterProfileProperties.uuid(), new DockerContainers());
-        dockerContainers.refreshAll(clusterProfileProperties);
-
-        clusterSpecificAgentInstances.put(clusterProfileProperties.uuid(), dockerContainers);
+        // atomic, so that concurrent requests always share the same instances for a cluster
+        clusterSpecificAgentInstances
+                .computeIfAbsent(clusterProfileProperties.uuid(), uuid -> new DockerContainers())
+                .refreshAll(clusterProfileProperties);
     }
 
     @Override
