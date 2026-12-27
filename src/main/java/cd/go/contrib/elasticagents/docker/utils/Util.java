@@ -30,11 +30,14 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static org.apache.commons.lang.StringUtils.isBlank;
 
 public class Util {
+    private static final Pattern SENSITIVE_NAME = Pattern.compile("TOKEN|KEY|SECRET|PASS|CRED", Pattern.CASE_INSENSITIVE);
+
     public static String readResource(String resourceFile) {
         try (InputStreamReader reader = new InputStreamReader(Util.class.getResourceAsStream(resourceFile), StandardCharsets.UTF_8)) {
             return CharStreams.toString(reader);
@@ -75,5 +78,12 @@ public class Util {
         final String[] units = new String[]{"B", "KB", "MB", "GB", "TB", "PB", "EB"};
         int digitGroups = (int) (Math.log10(size) / Math.log10(1024));
         return new DecimalFormat("#,##0.##").format(size / Math.pow(1024, digitGroups)) + " " + units[digitGroups];
+    }
+
+    public static String maskIfSensitive(String name, String value) {
+        if (value == null) {
+            return null;
+        }
+        return SENSITIVE_NAME.matcher(name).find() ? "****" : value.replaceAll("://[^/\\s]+@", "://****@");
     }
 }

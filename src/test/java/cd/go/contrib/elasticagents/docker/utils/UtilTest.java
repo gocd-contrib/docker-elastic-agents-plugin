@@ -19,6 +19,7 @@ package cd.go.contrib.elasticagents.docker.utils;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
+import java.util.List;
 
 import static org.hamcrest.CoreMatchers.hasItems;
 import static org.hamcrest.CoreMatchers.is;
@@ -38,5 +39,15 @@ public class UtilTest {
 
         assertThat(strings.size(), is(4));
         assertThat(strings, hasItems("FOO=BAR", "X=Y", "A=B", "W=1"));
+    }
+
+    @Test
+    public void shouldMaskSensitiveValues() {
+        for (String name : List.of("GO_EA_AUTO_REGISTER_KEY", "api_token", "CLIENT_SECRET", "DB_PASSWORD", "AWS_CREDENTIALS")) {
+            assertThat(Util.maskIfSensitive(name, "value"), is("****"));
+        }
+        assertThat(Util.maskIfSensitive("PATH", "/bin"), is("/bin"));
+        assertThat(Util.maskIfSensitive("GO_EA_SERVER_URL", "https://host:8154/go"), is("https://host:8154/go"));
+        assertThat(Util.maskIfSensitive("HTTP_PROXY", "http://user:pw@host:3128"), is("http://****@host:3128"));
     }
 }

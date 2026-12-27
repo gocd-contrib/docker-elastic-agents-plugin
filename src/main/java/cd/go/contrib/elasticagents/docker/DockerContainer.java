@@ -39,6 +39,7 @@ import java.util.*;
 
 import static cd.go.contrib.elasticagents.docker.Constants.*;
 import static cd.go.contrib.elasticagents.docker.DockerPlugin.LOG;
+import static cd.go.contrib.elasticagents.docker.utils.Util.maskIfSensitive;
 import static cd.go.contrib.elasticagents.docker.utils.Util.splitIntoLinesAndTrimSpaces;
 import static org.apache.commons.lang.StringUtils.isBlank;
 
@@ -246,17 +247,17 @@ public class DockerContainer {
 
         return new AgentStatusReport(jobIdentifier(containerInfo), name, containerInfo.created().getTime(),
                 containerInfo.config().image(), containerInfo.path(), containerInfo.networkSettings().ipAddress(), logs,
-                parseEnvironmentVariables(containerInfo), extraHosts(containerInfo));
+                maskedEnvironmentVariables(containerInfo), extraHosts(containerInfo));
     }
 
-    private static Map<String, String> parseEnvironmentVariables(ContainerInfo containerInfo) {
+    private static Map<String, String> maskedEnvironmentVariables(ContainerInfo containerInfo) {
         ImmutableList<String> env = containerInfo.config().env();
         Map<String, String> environmentVariables = new HashMap<>();
         if (env != null) {
             env.forEach(e -> {
                 String[] keyValue = e.split("=");
                 if (keyValue.length == 2) {
-                    environmentVariables.put(keyValue[0], keyValue[1]);
+                    environmentVariables.put(keyValue[0], maskIfSensitive(keyValue[0], keyValue[1]));
                 } else {
                     environmentVariables.put(keyValue[0], null);
                 }

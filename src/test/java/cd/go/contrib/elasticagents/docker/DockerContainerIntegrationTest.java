@@ -265,6 +265,7 @@ public class DockerContainerIntegrationTest extends BaseIntegrationTest {
         Map<String, String> environmentVariables = agentStatusReport.getEnvironmentVariables();
         assertThat(environmentVariables, hasEntry("A", "B"));
         assertThat(environmentVariables, hasEntry("C", "D"));
+        assertThat(environmentVariables, hasEntry("GO_EA_AUTO_REGISTER_KEY", "****"));
     }
 
     @Test
