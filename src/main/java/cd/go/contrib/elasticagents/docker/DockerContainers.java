@@ -40,7 +40,8 @@ import static cd.go.contrib.elasticagents.docker.utils.Util.readableSize;
 public class DockerContainers implements AgentInstances<DockerContainer> {
     private final Map<String, DockerContainer> instances = new ConcurrentHashMap<>();
     private List<JobIdentifier> jobsWaitingForAgentCreation = new ArrayList<>();
-    private boolean refreshed;
+    private static final Period REFRESH_INTERVAL = Period.minutes(1);
+    private DateTime lastRefreshed;
     public Clock clock = Clock.DEFAULT;
 
     final Semaphore semaphore = new Semaphore(0, true);
@@ -130,14 +131,18 @@ public class DockerContainers implements AgentInstances<DockerContainer> {
     }
 
     @Override
-    public void refreshAll(ClusterProfileProperties clusterProfileProperties) throws Exception {
-        if (!refreshed) {
+    public synchronized void refreshAll(ClusterProfileProperties clusterProfileProperties) throws Exception {
+        if (lastRefreshed == null || !clock.now().isBefore(lastRefreshed.plus(REFRESH_INTERVAL))) {
             DockerClient docker = docker(clusterProfileProperties);
             List<Container> containers = docker.listContainers(DockerClient.ListContainersParam.withLabel(Constants.CREATED_BY_LABEL_KEY, Constants.PLUGIN_ID));
             for (Container container : containers) {
-                register(DockerContainer.fromContainerInfo(docker.inspectContainer(container.id())));
+                try {
+                    register(DockerContainer.fromContainerInfo(docker.inspectContainer(container.id())));
+                } catch (ContainerNotFoundException e) {
+                    LOG.warn("The container " + container.id() + " was removed while refreshing.");
+                }
             }
-            refreshed = true;
+            lastRefreshed = clock.now();
         }
     }
 
@@ -183,6 +188,8 @@ public class DockerContainers implements AgentInstances<DockerContainer> {
                 containerInfo = docker(settings).inspectContainer(containerName);
             } catch (ContainerNotFoundException e) {
                 LOG.warn("The container " + containerName + " could not be found.");
+                // it no longer exists, so stop counting it towards the maximum number of containers
+                instances.remove(containerName);
                 continue;
             }
             DateTime dateTimeCreated = new DateTime(containerInfo.created());

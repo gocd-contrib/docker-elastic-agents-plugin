@@ -39,28 +39,18 @@ public class ServerPingRequestExecutor implements RequestExecutor {
 
     @Override
     public GoPluginApiResponse execute() throws Exception {
-        //todo: remove possiblyMissingAgents, refer to ecs/kubernetes server ping implementation
-        Set<Agent> possiblyMissingAgents = new HashSet<>();
         List<ClusterProfileProperties> allClusterProfileProperties = serverPingRequest.allClusterProfileProperties();
 
         for (ClusterProfileProperties clusterProfileProperties : allClusterProfileProperties) {
-            performCleanupForACluster(clusterProfileProperties, clusterSpecificAgentInstances.get(clusterProfileProperties.uuid()), possiblyMissingAgents);
+            performCleanupForACluster(clusterProfileProperties, clusterSpecificAgentInstances.get(clusterProfileProperties.uuid()));
         }
 
-        refreshInstancesAgainToCheckForPossiblyMissingAgents(allClusterProfileProperties, possiblyMissingAgents);
+        removeMissingAgents();
         return DefaultGoPluginApiResponse.success("");
     }
 
-    private void performCleanupForACluster(ClusterProfileProperties clusterProfileProperties, DockerContainers dockerContainers, Set<Agent> possiblyMissingAgents) throws Exception {
+    private void performCleanupForACluster(ClusterProfileProperties clusterProfileProperties, DockerContainers dockerContainers) throws Exception {
         Agents allAgents = pluginRequest.listAgents();
-
-        for (Agent agent : allAgents.agents()) {
-            if (dockerContainers.find(agent.elasticAgentId()) == null) {
-                possiblyMissingAgents.add(agent);
-            } else {
-                possiblyMissingAgents.remove(agent);
-            }
-        }
 
         Agents agentsToDisable = dockerContainers.instancesCreatedAfterTimeout(clusterProfileProperties, allAgents);
         disableIdleAgents(agentsToDisable);
@@ -71,22 +61,19 @@ public class ServerPingRequestExecutor implements RequestExecutor {
         dockerContainers.terminateUnregisteredInstances(clusterProfileProperties, allAgents);
     }
 
-    private void refreshInstancesAgainToCheckForPossiblyMissingAgents(List<ClusterProfileProperties> allClusterProfileProperties, Set<Agent> possiblyMissingAgents) throws Exception {
-        DockerContainers dockerContainers = new DockerContainers();
-        for (ClusterProfileProperties clusterProfileProperties : allClusterProfileProperties) {
-            dockerContainers.refreshAll(clusterProfileProperties);
-        }
-
-        Agents missingAgents = new Agents();
-        for (Agent possiblyMissingAgent : possiblyMissingAgents) {
-            if (!dockerContainers.hasInstance(possiblyMissingAgent.elasticAgentId())) {
-                LOG.warn("[Server Ping] Was expecting a container with name " + possiblyMissingAgent.elasticAgentId() + ", but it was missing!");
-                missingAgents.add(possiblyMissingAgent);
+    private void removeMissingAgents() throws ServerRequestFailedException {
+        List<Agent> missingAgents = new ArrayList<>();
+        for (Agent agent : pluginRequest.listAgents().agents()) {
+            if (clusterSpecificAgentInstances.values().stream().noneMatch(instances -> instances.hasInstance(agent.elasticAgentId()))) {
+                LOG.warn("[Server Ping] Was expecting a container with name " + agent.elasticAgentId() + ", but it was missing!");
+                missingAgents.add(agent);
             }
         }
 
-        pluginRequest.disableAgents(missingAgents.agents());
-        pluginRequest.deleteAgents(missingAgents.agents());
+        if (!missingAgents.isEmpty()) {
+            pluginRequest.disableAgents(missingAgents);
+            pluginRequest.deleteAgents(missingAgents);
+        }
     }
 
     private void disableIdleAgents(Agents agents) throws ServerRequestFailedException {
