@@ -22,11 +22,13 @@ import cd.go.contrib.elasticagents.docker.models.JobIdentifier;
 import cd.go.contrib.elasticagents.docker.requests.CreateAgentRequest;
 import com.google.common.collect.ImmutableList;
 import com.spotify.docker.client.DockerClient;
+import com.spotify.docker.client.exceptions.DockerException;
 import com.spotify.docker.client.exceptions.ImageNotFoundException;
 import com.spotify.docker.client.messages.ContainerInfo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -84,6 +86,25 @@ public class DockerContainerIntegrationTest extends BaseIntegrationTest {
 
         assertNotNull(docker.inspectImage(imageName));
         assertContainerExist(container.name());
+    }
+
+    @Test
+    public void shouldRemoveContainerWhenItFailsToStart() throws Exception {
+        String missingCommand = "/no/such/command";
+        List<String> names = new ArrayList<>();
+        ConsoleLogAppender capturingAppender = text -> {
+            if (text.startsWith("Creating container: ")) {
+                names.add(text.substring("Creating container: ".length()));
+            }
+        };
+
+        assertThatThrownBy(() -> DockerContainer.create(new CreateAgentRequest("key", Map.of("Image", "alpine", "Command", missingCommand), "prod", jobIdentifier, Collections.emptyMap()), createClusterProfiles(), docker, capturingAppender))
+                .isInstanceOf(DockerException.class)
+                .hasMessageContaining(missingCommand);
+
+        assertEquals(1, names.size());
+        containers.addAll(names);
+        assertContainerDoesNotExist(names.get(0));
     }
 
     @Test
