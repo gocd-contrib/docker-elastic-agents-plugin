@@ -60,8 +60,8 @@ tasks.withType(JavaCompile).configureEach {
 
 ext {
     deps = [
-        gocdPluginApi: 'cd.go.plugin:go-plugin-api:26.1.0',
-        mockito      : 'org.mockito:mockito-core:5.24.0',
+        gocdPluginApi: 'cd.go.plugin:go-plugin-api:26.2.0',
+        mockito      : 'org.mockito:mockito-core:5.25.0',
         slf4j        : 'org.slf4j:slf4j-api:2.0.20',
     ]
 
@@ -75,7 +75,7 @@ dependencies {
     }
     implementation 'com.spotify:docker-client:8.16.0'
 
-    implementation 'joda-time:joda-time:2.15.1'
+    implementation 'joda-time:joda-time:2.15.2'
     implementation 'org.freemarker:freemarker:2.3.35'
 
     // Control/upgrade Spotify docker-client transitive dependencies
@@ -88,16 +88,16 @@ dependencies {
         implementation('org.apache.commons:commons-compress:1.28.0') {
             because "spotify docker-client uses an older version"
         }
-        implementation('org.apache.commons:commons-lang3:3.21.0') {
+        implementation('org.apache.commons:commons-lang3:3.22.0') {
             because 'spotify docker-client uses an outdated version'
         }
-        implementation('com.google.guava:guava:33.7.2-jre') {
+        implementation('com.google.guava:guava:33.8.0-jre') {
             because "spotify docker-client uses an older version"
         }
         implementation('org.apache.httpcomponents:httpclient:4.5.14') {
             because 'spotify docker-client uses an outdated version'
         }
-        implementation('com.github.jnr:jnr-unixsocket:0.39.6') {
+        implementation('com.github.jnr:jnr-unixsocket:0.39.10') {
             because 'spotify docker-client uses an older version'
         }
         implementation(project.deps.slf4j) {
@@ -127,7 +127,7 @@ dependencies {
             replacedBy('org.bouncycastle:bcpkix-jdk18on', "Everything can go via the JDK 1.8+ BouncyCastle version")
         }
     }
-    implementation('org.bouncycastle:bcpkix-jdk18on:1.86') {
+    implementation('org.bouncycastle:bcpkix-jdk18on:1.87') {
         because 'spotify docker-client uses an outdated version'
     }
     implementation "org.slf4j:jcl-over-slf4j:${project.versions.slf4j}"
